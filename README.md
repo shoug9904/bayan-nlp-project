@@ -2,7 +2,7 @@
 
 **SDAIA Academy | SDA-AIE-211 — Natural Language Processing with Transformers | Final Project**
 
-**Team:** _Name 1, Name 2, Name 3, Name 4_
+**Team:** _shoug, lulain, jowan_
 
 ---
 
