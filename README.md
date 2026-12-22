@@ -2,7 +2,7 @@
 
 **SDAIA Academy | SDA-AIE-211 — Natural Language Processing with Transformers | Final Project**
 
-**Team:** _Shoug , lujain ,jowan_
+**Team:** _Name 1, Name 2, Name 3, Name 4_
 
 ---
 
@@ -14,10 +14,10 @@ Bayan is an NLP service that reads citizen feedback messages written in **Arabic
 2. Cleans and normalises the text.
 3. Classifies the **topic** (8 service categories) and the **sentiment**.
 4. Extracts **entities**: people, locations and services.
-5. Retrieves **similar past cases** and their resolutions.
+5. Retrieves **similar past messages** using semantic search and re-ranking.
 6. Answers questions from the service documents (**extractive QA**).
 
-**Extension:** _TODO — e.g. a dialect router that sends Gulf messages to the Arabic model that performed best on dialects._
+**Extension:** Dialect-aware fine-tuning — a second topic classifier trained with extra Gulf-dialect examples, compared with the original model on Gulf messages.
 
 ## 2. Problem Description
 
@@ -125,25 +125,36 @@ Tokenizer fertility (tokens per word, lower is better):
 
 | Task | Model | Accuracy | Macro F1 |
 |---|---|---|---|
-| Topic | TF-IDF + SVM | _TODO_ | _TODO_ |
-| Topic | BERT | _TODO_ | _TODO_ |
-| Sentiment | TF-IDF + SVM | _TODO_ | _TODO_ |
-| Sentiment | BERT | _TODO_ | _TODO_ |
+| Topic | TF-IDF + SVM | 0.805 | 0.804 |
+| Topic | **BERT** | **0.889** | **0.894** |
+| Sentiment | TF-IDF + SVM | 0.883 | 0.881 |
+| Sentiment | **BERT** | **0.906** | **0.904** |
+
+Test set: 1,725 messages that were not used for training or model selection. BERT beats the TF-IDF baseline on both tasks: **+9.0 Macro-F1 points on topic** and **+2.3 points on sentiment**.
 
 ### Gulf dialect slice
 
 | Model | Gulf Macro F1 | Test examples |
 |---|---|---|
-| BERT | _TODO_ | _TODO_ |
-| Dialect-aware BERT | _TODO_ | _TODO_ |
+| BERT | **0.865** | 406 |
+| Dialect-aware BERT | 0.863 | 406 |
+
+Adding a second copy of the 2,005 Gulf training examples did **not** improve Gulf performance (0.863 vs 0.865, a negligible difference). The original model already handles Gulf messages well; duplicating the same examples adds no new information.
 
 ### Demonstrations
-- **NER:** _TODO — which entities were found in the example sentence._
-- **Search:** _TODO — did re-ranking improve the order of the results?_
-- **QA:** _TODO — did the model answer the answerable question and return no answer for the unanswerable one?_
+- **PII masking:** a fictional message with an Arabic-digit phone number, national ID and e-mail was fully masked to `[PHONE]`, `[ID]` and `[EMAIL]`.
+- **NER:** in a mixed Arabic/English sentence, the model found all five entities correctly: الرياض and Jeddah (location), أحمد محمد and Sarah (person), SDAIA (organisation).
+- **Search and re-ranking:** for an Arabic query about a delayed building permit, the first-stage search returned two unrelated "waiting for an appointment" messages in the top 5. After Cross-Encoder re-ranking, all 5 results were about permits. **Re-ranking clearly improved relevance**, including across languages (Arabic query, English results).
+- **QA:** the model answered the answerable question correctly ("five" working days). For the unanswerable question about the fee amount, it did **not** abstain and returned "pay the required service fee", which does not give an amount. This shows the pretrained model can still produce a confident but wrong answer.
+- **Integration:** `analyze()` returned a complete JSON response for one Arabic and one English message. Both test messages were about services outside the 8 Bayan topics (e.g. passport renewal), so the topic model was forced to pick the closest topic (transport / appointments).
 
 ### Error analysis
-_TODO — summarise the main types of classification errors (without publishing citizen messages) and the fixes you suggest._
+Four of the first five topic errors were predicted as **appointments**, the largest class in the data (1,844 messages). Many Bayan messages are vague ("still waiting for a reply") or mention two topics, and the model leans toward the most frequent class when the topic word is missing.
+
+Suggested fixes:
+1. Use class weights or balanced sampling so the model does not favour the largest class.
+2. Add an "other / unclear" class or a confidence threshold, so vague or out-of-scope messages are flagged for a human instead of forced into a topic.
+3. Train longer or try a stronger multilingual model (e.g. `xlm-roberta-base`) and compare on the validation set.
 
 ## 6. Technologies Used
 
@@ -170,6 +181,9 @@ _TODO — summarise the main types of classification errors (without publishing 
 
 **Limitations**
 - The data is synthetic; dialect samples were generated from MSA and need review by native speakers.
+- The split is random; the same citizen can appear in both training and test data, which may make scores slightly optimistic. A citizen-grouped split would be stricter.
+- The classifier has no "other" class, so messages outside the 8 topics are always forced into one of them.
+- The QA model did not abstain on the unanswerable test question.
 - NER and QA use pretrained models and were not fine-tuned on Bayan data.
 - The PII patterns cover common Saudi formats but do not guarantee complete coverage.
 
@@ -182,4 +196,4 @@ _TODO — summarise the main types of classification errors (without publishing 
 
 ## 9. SDAIA Academy GitHub Repository Link
 
-_TODO — paste the repository link here._
+https://github.com/shoug9904/bayan-nlp-project
