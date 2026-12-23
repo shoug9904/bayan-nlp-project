@@ -207,5 +207,5 @@ Suggested fixes:
 - Add an Arabic-language interface for staff who review the cases.
 
 ## 9. SDAIA Academy GitHub Repository Link
-
-https://github.com/shoug9904/bayan-nlp-project
+- **SDAIA Academy:** https://github.com/SDAIAAcademy
+- **This project:** https://github.com/shoug9904/bayan-nlp-project
