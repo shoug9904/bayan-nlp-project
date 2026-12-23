@@ -13,9 +13,9 @@ Bayan is an NLP service that reads citizen feedback messages written in **Arabic
 1. Masks personal data (phone numbers, national IDs, e-mails).
 2. Cleans and normalises the text.
 3. Classifies the **topic** (8 service categories) and the **sentiment**.
-4. Extracts **entities**: people, locations and services.
+4. Extracts **named entities**: people, locations and organisations.
 5. Retrieves **similar past messages** using semantic search and re-ranking.
-6. Answers questions from the service documents (**extractive QA**).
+6. Answers questions from a service document (**extractive QA**, separate demo).
 
 **Extension:** Dialect-aware fine-tuning — a second topic classifier trained with extra Gulf-dialect examples, compared with the original model on Gulf messages.
 
@@ -25,22 +25,27 @@ Government services receive thousands of free-text messages a day, in two langua
 
 - **Problem:** unstructured Arabic/English messages must become structured, routable cases.
 - **Purpose:** automatic classification, sentiment detection, entity extraction and similar-case retrieval.
-- **Expected output:** for each message, one response with its topic, sentiment, extracted entities and the most similar previous cases.
+- **Expected output:** for each message, one JSON response with the masked text, topic, sentiment, extracted entities and the most similar previous messages.
 
 **Example**
 
+Real output of `analyze()` for an English test message (similar cases shortened to two):
+
 Input:
 ```
-انقطعت الكهرباء في حي النرجس من الصباح 😡 جوالي 0551234567
+I submitted a service request in Jeddah, but I have not received any updates about its status.
 ```
 Output:
 ```json
 {
-  "clean_text": "انقطعت الكهرباء في حي النرجس من الصباح 😡 جوالي [PHONE]",
-  "topic": "outage",
-  "sentiment": "negative",
-  "entities": [{"text": "الكهرباء", "type": "SERVICE"}, {"text": "النرجس", "type": "LOCATION"}],
-  "similar_cases": ["CASE.....", "CASE....."]
+  "masked_text": "I submitted a service request in Jeddah, but I have not received any updates about its status.",
+  "topic": "appointments",
+  "sentiment": "neutral",
+  "entities": [{"type": "LOC", "start": 32, "end": 39}],
+  "similar_cases": [
+    {"doc_id": "B008729", "score": 0.214},
+    {"doc_id": "B003213", "score": -0.708}
+  ]
 }
 ```
 
@@ -49,17 +54,24 @@ Output:
 ### Dataset
 All data is **synthetic teaching data** provided by SDAIA Academy; no real citizen records are used.
 
-| File | Content | Used for |
-|---|---|---|
-| `bayan_feedback.csv` | 12,000 messages (6,000 ar / 6,000 en), topic + sentiment labels | Preprocessing, classification |
-| `pii_test_set.csv` | 60 PII cases (phone, national ID, e-mail) | PII masking test |
-| `bayan_ner_4000.csv` | 4,000 sentences with BIO tags (PERSON, LOCATION, SERVICE) | NER |
-| `bayan_service_docs.csv` | 8 service documents | QA |
-| `bayan_qa_600.jsonl` | 600 SQuAD-2-style questions (510 answerable, 90 unanswerable) | QA |
-| `bayan_cases.csv` | 20,000 past cases with resolutions | Similar-case search |
-| `bayan_queries.jsonl` | 150 judged search queries | Search evaluation |
+The project uses **`bayan_feedback.csv`**: 12,000 citizen messages (6,000 Arabic / 6,000 English) with `topic` (8 classes) and `sentiment` (negative / neutral / positive) labels, and a `dialect_region` column (English, Gulf, MSA, Levantine, Egyptian).
 
-The data is split into **70% training, 15% validation and 15% test** with a fixed random seed. The validation set is used for model choices; the test set is used only once, for the final comparison.
+After masking, normalisation and removing duplicate texts, **11,496 messages** remain.
+
+| Topic | Messages |
+|---|---|
+| appointments | 1,844 |
+| billing | 1,721 |
+| permits | 1,393 |
+| waste | 1,369 |
+| outage | 1,337 |
+| account_access | 1,294 |
+| digital_services | 1,281 |
+| transport | 1,257 |
+
+Sentiment: negative 5,016 · neutral 3,480 · positive 3,000.
+
+The data is split into **70% training (8,046), 15% validation (1,725) and 15% test (1,725)**, stratified by topic, with a fixed random seed (42). The validation set is used for model choices; the test set is used only once, for the final comparison.
 
 ### Models
 
@@ -83,7 +95,7 @@ Citizen message (ar / en)
    PII masking → Unicode NFC → remove tatweel → normalise spaces
         │
         ├──► 2. Topic + sentiment classification
-        ├──► 3. Named-entity recognition (PERSON / LOCATION / SERVICE)
+        ├──► 3. Named-entity recognition (PER / LOC / ORG)
         ├──► 4. Similar-case search (FAISS → Cross-Encoder re-rank)
         └──► 5. Question answering over service documents (separate demo)
         │
@@ -173,7 +185,7 @@ Suggested fixes:
 1. Upload the Bayan `Data/` folder to Google Drive.
 2. Open `Bayan_Final_Project.ipynb` in Google Colab.
 3. Select a GPU: **Runtime → Change runtime type → GPU**.
-4. If your folder is in a different place, edit `DATA_DIR` in the data-loading cell.
+4. The notebook searches your Google Drive for `bayan_feedback.csv` automatically, so it can be in any folder.
 5. Run **Runtime → Run all** (training takes about 15 minutes on a T4 GPU).
 6. Call `analyze("your message")` to get the structured JSON response for any Arabic or English message.
 
